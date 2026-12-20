@@ -13,7 +13,7 @@ ui() {
 }
 
 ui "- zygisk_iohide v3.0.0 (eBPF kprobe, no Zygisk/seccomp/SIGSYS/memfd)"
-ui "- 内核需支持 BPF syscall、kprobe PMU 与 BTF（详见模块内 README.md）"
+ui "- 内核需支持 BPF syscall、kprobe PMU 与 BTF"
 
 # 权限：daemon 0755，其余 0644
 chmod 0755 "$MODPATH/system/bin/iohide_daemon" 2>/dev/null

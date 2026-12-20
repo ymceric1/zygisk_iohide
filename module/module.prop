@@ -3,4 +3,4 @@ name=I/O Hide (kprobe)
 version=v3.0.0
 versionCode=30
 author=ymceric
-description=基于 eBPF kprobe 的 /proc/self/io 隐藏；不再使用 Zygisk/seccomp/SIGSYS/memfd；需 root（Magisk/KernelSU/APatch）与内核 BTF/kprobe PMU 支持；WebUI 可改配置。感谢原版 zygisk_iohide 作者 JeTeeZnTmax。License: GPL-3.0.
+description=重构原版iohide，解决绝大多数侧信道问题。感谢原版 zygisk_iohide 作者 JeTeeZnTmax。License: GPL-3.0.

@@ -108,7 +108,7 @@ v3/
 │   ├── service.sh
 │   ├── config.conf
 │   ├── webroot/index.html
-│   ├── README.md
+│   ├── README.md            # 仓库文档（不打入模块 zip）
 │   └── LICENSE
 ├── pack.sh                  # 组装 staging、注入二进制、生成 zip 并校验
 ├── dist/
@@ -314,7 +314,6 @@ module.prop                         # id=zygisk_iohide, v3.0.0, versionCode=30
 customize.sh                        # 安装脚本（权限、清理旧版遗留，保留 config.conf）
 service.sh                          # 开机启动 daemon（后台 -d，失败写 iohide.log）
 config.conf                         # 默认配置（兼容 v2 键）
-README.md                           # 模块安装/依赖/配置/排障说明
 LICENSE                             # GPL-3.0
 webroot/index.html                  # KernelSU/APatch WebUI（配置、状态、日志）
 system/bin/iohide_daemon            # 静态 aarch64 daemon（0755，pack.sh 注入）
@@ -322,7 +321,8 @@ system/etc/iohide/iohide.bpf.o      # eBPF kprobe 对象（0644，pack.sh 注入
 ```
 
 `module/` 源码目录中**不包含**任何占位二进制；两个二进制只由 `pack.sh` 在 staging 阶段从
-`build/iohide_daemon` 与 `build/iohide.bpf.o` 注入。
+`build/iohide_daemon` 与 `build/iohide.bpf.o` 注入。`module/README.md` 仅作为仓库文档保留，
+`pack.sh` 不会把它打入模块 zip（保持简化版模块包结构）。
 
 ---
 

@@ -5,7 +5,8 @@
 # 输入:
 #   <v3>/build/iohide_daemon     -> 模块内 system/bin/iohide_daemon      (0755)
 #   <v3>/build/iohide.bpf.o      -> 模块内 system/etc/iohide/iohide.bpf.o (0644)
-#   <v3>/module/**               -> 模块静态文件（module.prop、service.sh、webroot 等）
+#   <v3>/module/**               -> 模块静态文件（module.prop、service.sh、webroot 等；
+#                                    module/README.md 仅作仓库文档，不打入模块 zip）
 # 输出:
 #   <v3>/dist/zygisk_iohide-v3.0.0.zip
 #   <v3>/dist/stage/             （staging 目录，每次运行重建）
@@ -67,7 +68,6 @@ service.sh
 config.conf
 webroot/index.html
 LICENSE
-README.md
 "
 for rel in $REQUIRED_FILES; do
   [ -s "$MODULE_SRC/$rel" ] || fail "模块文件缺失或为空: $MODULE_SRC/$rel"
@@ -82,6 +82,7 @@ fi
 rm -rf "$STAGE" "$ZIP"
 mkdir -p "$STAGE"
 cp -a "$MODULE_SRC/." "$STAGE/"
+rm -f "$STAGE/README.md"
 
 mkdir -p "$STAGE/system/bin" "$STAGE/system/etc/iohide"
 cp "$DAEMON_SRC" "$STAGE/system/bin/iohide_daemon"
@@ -95,7 +96,6 @@ chmod 0644 "$STAGE/system/etc/iohide/iohide.bpf.o" \
            "$STAGE/module.prop" \
            "$STAGE/config.conf" \
            "$STAGE/LICENSE" \
-           "$STAGE/README.md" \
            "$STAGE/webroot/index.html"
 
 # ---------- 4. 打包 zip ----------
@@ -149,7 +149,6 @@ required = {
     "service.sh": 0o755,
     "config.conf": 0o644,
     "LICENSE": 0o644,
-    "README.md": 0o644,
     "webroot/index.html": 0o644,
     "system/bin/iohide_daemon": 0o755,
     "system/etc/iohide/iohide.bpf.o": 0o644,
