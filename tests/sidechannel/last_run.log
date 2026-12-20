@@ -1,24 +1,25 @@
-[INIT] INFO scprobe pid=15138 comm="scprobe" exe=/root/work/iohide/v3/tests/sidechannel/scprobe sizeof(iohide_cfg)=800
+[INIT] INFO scprobe pid=20200 comm="scprobe" exe=/root/work/iohide/publish/zygisk_iohide/tests/sidechannel/scprobe sizeof(iohide_cfg)=800
+[LOAD] INFO attached seq_printf_entry
 [LOAD] INFO attached seq_read_entry
 [LOAD] INFO attached seq_read_ret
-[LOAD] INFO loaded /root/work/iohide/v3/build/iohide.bpf.o target=scprobe name_len=7 io_mode=dynamic base_rchar=4096 base_syscr=8
+[LOAD] INFO loaded /root/work/iohide/publish/zygisk_iohide/build/iohide.bpf.o target=scprobe name_len=7 io_mode=dynamic base_rchar=4096 base_syscr=8
 [A] PASS first read len=99 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 (no trailing data issue; lines=7 final_nl=1)
 [A] PASS after known I/O read=32768 + write=12345 (len1=99, len2=103): rchar=36963 wchar=12345 syscr=10 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [B] PASS fstatfs(fd) f_type=0x9fa0 == PROC_SUPER_MAGIC(0x9fa0)
-[B] PASS fstat(fd) dev=1048821 ino=11398868 mode=0100400 == stat('/proc/self/io') dev=1048821 ino=11398868
-[B] PASS statx(fd,"",AT_EMPTY_PATH) dev=(0,501)->1048821 ino=11398868 == stat('/proc/self/io')
+[B] PASS fstat(fd) dev=1048821 ino=15548233 mode=0100400 == stat('/proc/self/io') dev=1048821 ino=15548233
+[B] PASS statx(fd,"",AT_EMPTY_PATH) dev=(0,501)->1048821 ino=15548233 == stat('/proc/self/io')
 [B] PASS mmap(fd,4096,PROT_READ,MAP_PRIVATE,0) failed as expected errno=19 (No such device)
 [B] PASS fcntl(fd,F_GET_SEALS) failed as expected errno=22 (Invalid argument)
 [B] PASS lseek(fd,0,SEEK_END)=-1 errno=22 (Invalid argument) matches /proc/self/status lseek=-1 errno=22
-[B] PASS fdinfo(16) bytes=51 mnt_id=29074, no memfd/ashmem
-[B] PASS readlinkat(/proc/self/fd/16) -> /proc/15138/io
-[C] PASS dup fd1=16 fd2=17: both procfs f_type=0x9fa0 dev=1048821 ino=11398868 link=/proc/15138/io
-[C] PASS fd reuse: closed 16/17, temp opened as fd=16, f_type=0xef53 (==statfs), ino=444175, link=/root/work/iohide/v3/tests/sidechannel/fd_reuse.tmp
-[D] PASS direct /proc/self/io: len=103 f_type=0x9fa0 ino=11398868 rchar=37117 wchar=12345 syscr=12 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
-[D] PASS /proc/./self/io: len=103 f_type=0x9fa0 ino=11398868 rchar=37220 wchar=12345 syscr=13 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
-[D] PASS /proc//self/io: len=103 f_type=0x9fa0 ino=11398868 rchar=37323 wchar=12345 syscr=14 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
-[D] PASS /proc/<pid>/io: len=103 f_type=0x9fa0 ino=11398868 rchar=37426 wchar=12345 syscr=15 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
-[D] PASS relative 'io' after chdir('/proc/self'): len=103 f_type=0x9fa0 ino=11398868 rchar=37529 wchar=12345 syscr=16 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[B] PASS fdinfo(20) bytes=51 mnt_id=29074, no memfd/ashmem
+[B] PASS readlinkat(/proc/self/fd/20) -> /proc/20200/io
+[C] PASS dup fd1=20 fd2=21: both procfs f_type=0x9fa0 dev=1048821 ino=15548233 link=/proc/20200/io
+[C] PASS fd reuse: closed 20/21, temp opened as fd=20, f_type=0xef53 (==statfs), ino=462197, link=/root/work/iohide/publish/zygisk_iohide/tests/sidechannel/fd_reuse.tmp
+[D] PASS direct /proc/self/io: len=103 f_type=0x9fa0 ino=15548233 rchar=37117 wchar=12345 syscr=12 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc/./self/io: len=103 f_type=0x9fa0 ino=15548233 rchar=37220 wchar=12345 syscr=13 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc//self/io: len=103 f_type=0x9fa0 ino=15548233 rchar=37323 wchar=12345 syscr=14 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc/<pid>/io: len=103 f_type=0x9fa0 ino=15548233 rchar=37426 wchar=12345 syscr=15 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS relative 'io' after chdir('/proc/self'): len=103 f_type=0x9fa0 ino=15548233 rchar=37529 wchar=12345 syscr=16 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [K] PASS alive thread: thread read=20000 write=7777 (syscr+1 syscw+1), main read /proc/self/io len=103: rchar=57632 wchar=20122 syscr=18 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [K] PASS post-join (thread ioac folded into signal->ioac): len=103 rchar=57735 wchar=20122 syscr=19 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [E] PASS status baseline unchanged by load+attach: Seccomp=2 Seccomp_filters=1 NoNewPrivs=0 SigCgt=0x0000000100000000 (boot filters=1, attach filters=1)
@@ -32,16 +33,16 @@
 [F4] PASS extra fork-without-exec zero-I/O first read len=90 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 (fake fits)
 [F4b] PASS extra fork-without-exec pre-read=200000 then first io read len=95 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 fake base (comm match works)
 [G] PASS maps lines=40: no iohide/zygisk/libqi mappings (self-exe workspace path matches excluded=3; memfd=0 ashmem=0)
-[H] INFO target /proc/self/io N=2000 ok=2000 avg=12302 ns median=9792 ns p95=22448 ns min=6406 ns max=551198 ns
-[H] INFO target /proc/self/status N=2000 ok=2000 avg=14597 ns median=13125 ns p95=19896 ns min=10885 ns max=173541 ns
-[H] INFO non-target (scchild) scchild baseline /proc/self/io: N=2000 ok=2000 avg=9989 median=7917 p95=11771 min=6823 max=380521
-[H] INFO non-target (scchild) scchild baseline /proc/self/status: N=2000 ok=2000 avg=15856 median=11979 p95=22240 min=7708 max=2706511
+[H] INFO target /proc/self/io N=2000 ok=2000 avg=9329 ns median=9896 ns p95=12344 ns min=6459 ns max=44375 ns
+[H] INFO target /proc/self/status N=2000 ok=2000 avg=11869 ns median=11666 ns p95=12813 ns min=10625 ns max=69427 ns
+[H] INFO non-target (scchild) scchild baseline /proc/self/io: N=2000 ok=2000 avg=7340 median=6927 p95=8802 min=6302 max=70625
+[H] INFO non-target (scchild) scchild baseline /proc/self/status: N=2000 ok=2000 avg=11803 median=11094 p95=14479 min=9323 max=130573
 [I] PASS fixed mode read #1 len=103: rchar=123456 wchar=0 syscr=77 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [I] PASS fixed mode read #1 sscanf 7 lines: whole_sscanf=7 line_sscanf_lines=7 final_nl=1 trailing_spaces=7
 [I] PASS fixed mode read #2 len=103: rchar=123456 wchar=0 syscr=77 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [I] PASS fixed mode read #2 sscanf 7 lines: whole_sscanf=7 line_sscanf_lines=7 final_nl=1 trailing_spaces=7
-[I] PASS dynamic after new epoch (baseline persisted) len=103: rchar=2319759 wchar=20122 syscr=4036 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
-[I] PASS dynamic increment after known read=7777 len=103: rchar=2327639 wchar=20122 syscr=4038 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[I] PASS dynamic after new epoch (baseline persisted) len=103: rchar=2319811 wchar=20122 syscr=4036 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[I] PASS dynamic increment after known read=7777 len=103: rchar=2327691 wchar=20122 syscr=4038 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
 [J] PASS complete 7 lines: len=103 recon_len=98 pad_spaces=4 final_nl=1 last(cancelled_write_bytes)=0 nul=0
 
-SUMMARY: pass=37 fail=0 skip=0 info=8
+SUMMARY: pass=37 fail=0 skip=0 info=9

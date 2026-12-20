@@ -1,15 +1,15 @@
-# zygisk_iohide v3.1.0 — Module Guide (No-Mount)
+# zygisk_iohide v3.2.0 — Module Guide (No-Mount, No-BTF)
 
 This module hides `/proc/self/io` counters for selected Android processes using
-an eBPF kprobe. It uses **no system mount/overlay**: all files live under
+an eBPF kprobe. It uses **no system mount/overlay** and **no BTF**: all files live under
 `/data/adb/modules/zygisk_iohide/`. It does not use Zygisk injection, seccomp,
 SIGSYS handlers, memfd, or userspace hooks.
 
 ## Installation
 
-1. Install `zygisk_iohide-v3.1.0.zip` in Magisk, KernelSU, or APatch.
+1. Install `zygisk_iohide-v3.2.0.zip` in Magisk, KernelSU, or APatch.
 2. Reboot the device.
-3. `service.sh` starts `$MODDIR/bin/iohide_daemon` in the background (no `system/` mount).
+3. `service.sh` starts `$MODDIR/bin/iohide_daemon` in the background (no `system/` mount, no BTF required).
 
 Installed paths:
 
@@ -24,15 +24,17 @@ Installed paths:
 ## Requirements
 
 - arm64 Android with root (Magisk, KernelSU, or APatch)
-- Kernel support for BPF syscalls, kprobes, kprobe perf events, and BTF
-- `/sys/kernel/btf/vmlinux` and `/sys/bus/event_source/devices/kprobe/type`
+- Kernel support for BPF syscalls, kprobes, kprobe perf events, and an
+  out-of-line `seq_printf` symbol (no BTF/`/sys/kernel/btf/vmlinux` needed)
+- `/sys/bus/event_source/devices/kprobe/type`
 - SELinux permission to load BPF programs and open kprobe perf events
 
 Quick check:
 
 ```sh
-su -c 'ls -l /sys/kernel/btf/vmlinux /sys/bus/event_source/devices/kprobe/type'
-su -c 'zcat /proc/config.gz 2>/dev/null | grep -E "CONFIG_(BPF_SYSCALL|KPROBES|KPROBE_EVENTS|PERF_EVENTS|DEBUG_INFO_BTF)="'
+su -c 'ls -l /sys/bus/event_source/devices/kprobe/type'
+su -c 'zcat /proc/config.gz 2>/dev/null | grep -E "CONFIG_(BPF_SYSCALL|KPROBES|KPROBE_EVENTS|PERF_EVENTS)="'
+su -c 'grep -w seq_printf /proc/kallsyms'
 ```
 
 ## Configuration
@@ -66,7 +68,8 @@ su -c 'tail -n 50 /data/adb/modules/zygisk_iohide/iohide.log'
 ## Troubleshooting
 
 - **Daemon not running**: check `iohide.log` for missing files, BPF load
-  errors, BTF parse errors, or `perf_event_open` failures.
+  errors, or `perf_event_open` failures. A missing BTF file is non-fatal and
+  only logs a warning.
 - **SELinux denials**: check `dmesg | grep avc`; allow the daemon domain to
   use `bpf` and `perf_event`.
 - **Target not affected**: verify the process `comm` with

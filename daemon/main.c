@@ -13,7 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define IOHIDE_DAEMON_VERSION "v3.1.0-ebpf"
+#define IOHIDE_DAEMON_VERSION "v3.2.0-ebpf"
 
 #define DEFAULT_CONFIG_PATH "/data/adb/modules/zygisk_iohide/config.conf"
 #define DEFAULT_BPF_PATH    "/data/adb/modules/zygisk_iohide/etc/iohide.bpf.o"
@@ -339,9 +339,10 @@ int main(int argc, char **argv)
         off.thread_group_off = opts.thread_group_off;
         memcpy(off.field_off, opts.field_off, sizeof(off.field_off));
     } else {
-        log_msg(LOG_ERR, "BTF resolution failed: %s", err);
-        log_close_file();
-        return EXIT_BTF_ERROR;
+        log_msg(LOG_WARN,
+                "BTF unavailable (%s); continuing without BTF (seq_printf capture mode)",
+                err);
+        memset(&off, 0, sizeof(off));
     }
 
     /* 2. Parse initial config (epoch 1). */

@@ -1,44 +1,49 @@
-# zygisk_iohide v3.1.0
+# zygisk_iohide v3.2.0
 
 eBPF kprobe module for Android that hides per-process `/proc/self/io` counters
 from selected apps.
 
-v3.1.0 is the no-mount release: it uses no `system/` overlay mount; all files live under `/data/adb/modules/zygisk_iohide/`. It is a rewrite of the original `zygisk_iohide` (v3.0.0 was the first eBPF kprobe release). It removes the Zygisk
+v3.2.0 is the no-mount, no-BTF release: it uses no `system/` overlay mount, no `/sys/kernel/btf/vmlinux`, and all files live under `/data/adb/modules/zygisk_iohide/`. It is a rewrite of the original `zygisk_iohide` (v3.0.0 was the first eBPF kprobe release; v3.1.0 removed the system mount). It removes the Zygisk
 injection, seccomp-BPF/SIGSYS trapping, memfd spoofing, and userspace syscall
 hooks used by v2, eliminating the associated side channels.
 
 ## How it works
 
-- A root daemon loads a small eBPF object and attaches a `kprobe` plus
-  `kretprobe` to `seq_read`.
-- When a matched process reads `/proc/self/io`, the kretprobe replaces the
-  returned text with generated counters while preserving the original read
-  length.
+- A root daemon loads a small eBPF object and attaches a `kprobe` to
+  `seq_printf`, plus `kprobe`/`kretprobe` to `seq_read`.
+- When the kernel prints the counters for `/proc/self/io`, the `seq_printf`
+  probe captures the seven counter values from the calling convention.
+- The `seq_read` kretprobe replaces the returned text with generated counters
+  while preserving the original read length.
+- No BTF is needed: the BPF program does not read `task_struct` offsets.
 - No seccomp filter, SIGSYS handler, `no_new_privs`, memfd, or shared library
   is added to the target process. File descriptors and paths remain native
   procfs objects, and `/proc/self/status` and signal state remain unmodified.
 - `dynamic` mode reports delta counters since the first read plus the
   configured base values; `fixed` mode reports constant base values.
-- `dynamic` mode reads the task's real I/O accounting (thread-group sum),
-  matching the kernel's `/proc/self/io` aggregation.
+- The captured values are exactly what the kernel computed for the requested
+  `/proc/<pid>/io` (including thread-group aggregation).
 - The daemon reloads `config.conf` within about one second.
 
 ## Requirements
 
 - arm64 Android device with root (Magisk, KernelSU, or APatch)
 - Kernel support for: `CONFIG_BPF_SYSCALL`, `CONFIG_KPROBES`,
-  `CONFIG_KPROBE_EVENTS`, `CONFIG_PERF_EVENTS`, `CONFIG_DEBUG_INFO_BTF`
-- `/sys/kernel/btf/vmlinux` and `/sys/bus/event_source/devices/kprobe/type`
+  `CONFIG_KPROBE_EVENTS`, `CONFIG_PERF_EVENTS`
+- `/sys/bus/event_source/devices/kprobe/type`
+- Out-of-line kernel `seq_printf` symbol (checked with `grep -w seq_printf
+  /proc/kallsyms`) using the standard `/proc/self/io` format string
 - BPF helpers `bpf_snprintf`, `bpf_probe_read_user`,
   `bpf_probe_write_user`, `bpf_probe_read_kernel`
+- **No BTF required**; `/sys/kernel/btf/vmlinux` may be absent
 - SELinux policy allowing the daemon to load BPF programs, create/update BPF
   maps, and open kprobe perf events
 
 ## Install
 
-1. Download `zygisk_iohide-v3.1.0.zip` from the v3.1.0 release.
+1. Download `zygisk_iohide-v3.2.0.zip` from the v3.2.0 release.
 2. Install it with Magisk, KernelSU, or APatch.
-3. Reboot. `service.sh` starts `/data/adb/modules/zygisk_iohide/bin/iohide_daemon`; no `system/` files are mounted.
+3. Reboot. `service.sh` starts `/data/adb/modules/zygisk_iohide/bin/iohide_daemon`; no `system/` files are mounted and no BTF is needed.
 4. Edit `/data/adb/modules/zygisk_iohide/config.conf`, or use the module WebUI
    in KernelSU/APatch.
 
@@ -90,7 +95,7 @@ sh daemon/build.sh
 bash pack.sh
 ```
 
-Output: `dist/zygisk_iohide-v3.1.0.zip`.
+Output: `dist/zygisk_iohide-v3.2.0.zip`.
 
 `pack.sh` requires `build/iohide_daemon` and `build/iohide.bpf.o`, injects them as
 `bin/iohide_daemon` and `etc/iohide.bpf.o`, and excludes `module/README.md` from
@@ -122,10 +127,10 @@ dist/      Module and source archives
   reads) are not rewritten.
 - Only `seq_read` is hooked. `readv`, `pread`, `splice`, and `io_uring` paths
   are not covered.
-- Thread-group accounting is capped at 64 threads per read.
-- Reading another process's `/proc/<pid>/io` from a matched process returns
-  the calling process's accounting, not the target process's.
-- The kprobe adds a small measurable timing overhead.
+- Interception depends on the kernel calling an out-of-line `seq_printf` with
+  the standard `/proc/self/io` format. An inlined or reformatted print path
+  would not be captured.
+- The kprobes add a small measurable timing overhead.
 - A missing daemon or unsupported kernel configuration disables hiding.
 - Root-level or kernel-level inspection remains outside the threat model.
 

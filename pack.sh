@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# zygisk_iohide v3.1.0 no-mount modular packager
+# zygisk_iohide v3.2.0 no-mount/no-BTF modular packager
 # 用法: bash pack.sh
 #
 # 输入:
@@ -9,7 +9,7 @@
 #   <v3>/module/**               -> 模块静态文件（module.prop、service.sh、webroot 等；
 #                                    module/README.md 仅作仓库文档，不打入模块 zip）
 # 输出:
-#   <v3>/dist/zygisk_iohide-v3.1.0.zip
+#   <v3>/dist/zygisk_iohide-v3.2.0.zip
 #   <v3>/dist/stage/             （staging 目录，每次运行重建）
 #
 # 可用环境变量覆盖: IOHIDE_DAEMON / IOHIDE_BPF（默认指向 build/ 下产物）
@@ -21,7 +21,7 @@ BUILD_DIR="$ROOT/build"
 MODULE_SRC="$ROOT/module"
 DIST_DIR="$ROOT/dist"
 STAGE="$DIST_DIR/stage"
-ZIP="$DIST_DIR/zygisk_iohide-v3.1.0.zip"
+ZIP="$DIST_DIR/zygisk_iohide-v3.2.0.zip"
 DAEMON_SRC="${IOHIDE_DAEMON:-$BUILD_DIR/iohide_daemon}"
 BPF_SRC="${IOHIDE_BPF:-$BUILD_DIR/iohide.bpf.o}"
 

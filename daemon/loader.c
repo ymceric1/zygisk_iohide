@@ -42,6 +42,7 @@ static const struct map_spec known_maps[] = {
     { "target_cache", BPF_MAP_TYPE_LRU_HASH, 8, sizeof(struct iohide_cache), 16384, 0 },
     { "pending", BPF_MAP_TYPE_HASH, 8, 8, 32768, 0 },
     { "baseline", BPF_MAP_TYPE_LRU_HASH, 8, sizeof(struct iohide_base), 8192, 0 },
+    { "captured", BPF_MAP_TYPE_LRU_HASH, 8, sizeof(struct iohide_base), 8192, 0 },
     { "scratch_map", BPF_MAP_TYPE_PERCPU_ARRAY, 4, sizeof(struct iohide_scratch), 1, 0 },
 };
 #define N_KNOWN_MAPS (sizeof(known_maps) / sizeof(known_maps[0]))
@@ -393,6 +394,8 @@ static int loader_map_fd(const struct iohide_loader *ld, const char *name)
         return ld->pending_fd;
     if (!strcmp(name, "baseline"))
         return ld->baseline_fd;
+    if (!strcmp(name, "captured"))
+        return ld->captured_fd;
     if (!strcmp(name, "scratch_map"))
         return ld->scratch_fd;
     return -1;
@@ -552,7 +555,7 @@ void loader_init(struct iohide_loader *ld)
 
     memset(ld, 0, sizeof(*ld));
     ld->cfg_fd = ld->target_cache_fd = ld->pending_fd = -1;
-    ld->baseline_fd = ld->scratch_fd = ld->rodata_fd = -1;
+    ld->baseline_fd = ld->captured_fd = ld->scratch_fd = ld->rodata_fd = -1;
     for (i = 0; i < IOHIDE_MAX_PROGS; i++) {
         ld->progs[i].prog_fd = -1;
         ld->progs[i].link_fd = -1;
@@ -583,6 +586,7 @@ void loader_close(struct iohide_loader *ld)
     if (ld->rodata_fd >= 0) { close(ld->rodata_fd); ld->rodata_fd = -1; }
     if (ld->scratch_fd >= 0) { close(ld->scratch_fd); ld->scratch_fd = -1; }
     if (ld->baseline_fd >= 0) { close(ld->baseline_fd); ld->baseline_fd = -1; }
+    if (ld->captured_fd >= 0) { close(ld->captured_fd); ld->captured_fd = -1; }
     if (ld->pending_fd >= 0) { close(ld->pending_fd); ld->pending_fd = -1; }
     if (ld->target_cache_fd >= 0) { close(ld->target_cache_fd); ld->target_cache_fd = -1; }
     if (ld->cfg_fd >= 0) { close(ld->cfg_fd); ld->cfg_fd = -1; }
@@ -792,6 +796,8 @@ int loader_load(const char *obj_path, struct iohide_loader *ld,
             fd_slot = &ld->pending_fd;
         else if (!strcmp(ms->name, "baseline"))
             fd_slot = &ld->baseline_fd;
+        else if (!strcmp(ms->name, "captured"))
+            fd_slot = &ld->captured_fd;
         else if (!strcmp(ms->name, "scratch_map"))
             fd_slot = &ld->scratch_fd;
         if (!fd_slot) {

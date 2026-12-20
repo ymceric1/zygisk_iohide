@@ -95,6 +95,7 @@ struct iohide_loader {
     int target_cache_fd;
     int pending_fd;
     int baseline_fd;
+    int captured_fd;
     int scratch_fd;
     int rodata_fd;
     size_t rodata_size;

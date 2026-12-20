@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # KernelSU / APatch / Magisk installer (POSIX sh)
-# zygisk_iohide v3.1.0 (eBPF kprobe, no-mount)
+# zygisk_iohide v3.2.0 (eBPF kprobe, no-mount, no-BTF)
 
 if [ -z "$MODPATH" ]; then MODPATH="$PWD"; fi
 
@@ -12,8 +12,8 @@ ui() {
   fi
 }
 
-ui "- zygisk_iohide v3.1.0 (eBPF kprobe, no-mount: no Zygisk/seccomp/SIGSYS/memfd/system mount)"
-ui "- 内核需支持 BPF syscall、kprobe PMU 与 BTF"
+ui "- zygisk_iohide v3.2.0 (eBPF kprobe, no-mount, no-BTF: no Zygisk/seccomp/SIGSYS/memfd/system mount/BTF)"
+ui "- 内核需支持 BPF syscall、kprobe PMU 与 seq_printf 符号（不需要 BTF/vmlinux）"
 
 # 权限：daemon 0755，其余 0644
 chmod 0755 "$MODPATH/bin/iohide_daemon" 2>/dev/null

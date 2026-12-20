@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# zygisk_iohide v3.1.0 - start the mountless eBPF kprobe daemon (POSIX sh)
+# zygisk_iohide v3.2.0 - start the mountless/no-BTF eBPF kprobe daemon (POSIX sh)
 # Magisk / KernelSU / APatch late_start service script
 
 MODDIR=${MODDIR:-${0%/*}}

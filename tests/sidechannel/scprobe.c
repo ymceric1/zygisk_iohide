@@ -1436,21 +1436,14 @@ static void check_G(struct sbuf *b)
             ashmem_maps++;
         if (has_iohide) {
             int is_self = (g_exe_path[0] && strstr(line, g_exe_path) != NULL);
-            static const char *const hard[] = {
-                "zygisk_iohide", "libqiiohide", "iohide.so",
-                "iohide.bpf", "libiohide", "libzygisk"
-            };
-            int hard_hit = 0;
-            for (size_t k = 0; k < sizeof(hard) / sizeof(hard[0]); k++) {
-                if (strstr(line, hard[k]))
-                    hard_hit = 1;
-            }
-            if (hard_hit || !is_self) {
+            if (is_self) {
+                /* The test binary itself lives under the repository path,
+                 * which may contain "iohide"; it is not an injected mapping. */
+                self_exe_iohide++;
+            } else {
                 forbidden++;
                 if (!first_bad[0])
                     snprintf(first_bad, sizeof(first_bad), "%.240s", line);
-            } else {
-                self_exe_iohide++;
             }
         }
     }

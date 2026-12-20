@@ -39,6 +39,13 @@ struct {
 } baseline SEC(".maps");
 
 struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __type(key, __u64);
+    __type(value, struct iohide_base);
+    __uint(max_entries, 8192);
+} captured SEC(".maps");
+
+struct {
     __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
     __type(key, __u32);
     __type(value, struct iohide_scratch);
@@ -99,6 +106,50 @@ static __always_inline int match_comm(struct iohide_cfg *cfg, char *comm)
             }
         }
     }
+    return 0;
+}
+
+/*
+ * Capture the seven counters printed by do_io_accounting() without relying on
+ * BTF or task_struct offsets.
+ *
+ * seq_printf(m, "rchar: %llu\nwchar: %llu\nsyscr: %llu\nsyscw: %llu\n"
+ *            "read_bytes: %llu\nwrite_bytes: %llu\ncancelled_write_bytes: %llu\n",
+ *            rchar, wchar, syscr, syscw, read_bytes, write_bytes,
+ *            cancelled_write_bytes);
+ *
+ * arm64 ABI: x0=m, x1=fmt, x2..x7 = first six counters, seventh on stack.
+ * The format string check restricts capture to /proc/self/io output.
+ */
+SEC("kprobe/seq_printf")
+int BPF_KPROBE(seq_printf_entry)
+{
+    struct user_pt_regs *r = (struct user_pt_regs *)ctx;
+    __u64 fmt = 0;
+    bpf_probe_read_kernel(&fmt, sizeof(fmt), (void *)&r->regs[1]);
+    if (!fmt)
+        return 0;
+
+    /* "rchar: %" + "llu\nwcha" (16 bytes) */
+    __u64 h0 = 0, h1 = 0;
+    bpf_probe_read_kernel(&h0, sizeof(h0), (void *)fmt);
+    if (h0 != 0x25203a7261686372ULL)
+        return 0;
+    bpf_probe_read_kernel(&h1, sizeof(h1), (void *)(fmt + 8));
+    if (h1 != 0x616863770a756c6cULL)
+        return 0;
+
+    struct iohide_base nb = {};
+    bpf_probe_read_kernel(&nb.v[0], sizeof(__u64), (void *)&r->regs[2]);
+    bpf_probe_read_kernel(&nb.v[1], sizeof(__u64), (void *)&r->regs[3]);
+    bpf_probe_read_kernel(&nb.v[2], sizeof(__u64), (void *)&r->regs[4]);
+    bpf_probe_read_kernel(&nb.v[3], sizeof(__u64), (void *)&r->regs[5]);
+    bpf_probe_read_kernel(&nb.v[4], sizeof(__u64), (void *)&r->regs[6]);
+    bpf_probe_read_kernel(&nb.v[5], sizeof(__u64), (void *)&r->regs[7]);
+    bpf_probe_read_kernel(&nb.v[6], sizeof(__u64), (void *)r->sp);
+
+    __u64 key = bpf_get_current_pid_tgid();
+    bpf_map_update_elem(&captured, &key, &nb, BPF_ANY);
     return 0;
 }
 
@@ -175,53 +226,14 @@ int BPF_KRETPROBE(seq_read_ret, long ret)
     if (!cfg || !cfg->enabled)
         return 0;
 
-    /* Match do_io_accounting(whole=1): signal->ioac + every thread's ioac. */
-    __u64 task = bpf_get_current_task();
-    __u64 leader = task;
-    if (cfg->group_leader_off) {
-        __u64 gl = 0;
-        bpf_probe_read_kernel(&gl, sizeof(gl), (void *)(task + cfg->group_leader_off));
-        if (gl)
-            leader = gl;
-    }
+    /* Counters captured by the seq_printf kprobe for this thread. */
+    struct iohide_base *cap = bpf_map_lookup_elem(&captured, &pidtgid);
+    if (!cap)
+        return 0;
 #pragma unroll
     for (int i = 0; i < IOHIDE_NFIELDS; i++)
-        s->vals[i] = 0;
-
-    if (cfg->signal_off && cfg->signal_ioac_off) {
-        __u64 sig = 0;
-        bpf_probe_read_kernel(&sig, sizeof(sig), (void *)(leader + cfg->signal_off));
-        if (sig) {
-#pragma unroll
-            for (int i = 0; i < IOHIDE_NFIELDS; i++) {
-                __u64 v = 0;
-                bpf_probe_read_kernel(&v, sizeof(v),
-                    (void *)(sig + cfg->signal_ioac_off + cfg->field_off[i]));
-                s->vals[i] += v;
-            }
-        }
-    }
-
-    __u64 grp_head = leader + cfg->thread_group_off;
-    __u64 cur = leader;
-    for (int it = 0; it < 64; it++) {
-        if (!cur)
-            break;
-#pragma unroll
-        for (int i = 0; i < IOHIDE_NFIELDS; i++) {
-            __u64 v = 0;
-            bpf_probe_read_kernel(&v, sizeof(v),
-                (void *)(cur + cfg->ioac_off + cfg->field_off[i]));
-            s->vals[i] += v;
-        }
-        if (!cfg->thread_group_off)
-            break;
-        __u64 next = 0;
-        bpf_probe_read_kernel(&next, sizeof(next), (void *)(cur + cfg->thread_group_off));
-        if (!next || next == grp_head)
-            break;
-        cur = next - cfg->thread_group_off;
-    }
+        s->vals[i] = cap->v[i];
+    bpf_map_delete_elem(&captured, &pidtgid);
 
     __u32 mode = cfg->io_mode;
     if (mode == 0) {
