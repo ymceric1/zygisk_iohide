@@ -1028,6 +1028,11 @@ int loader_attach(struct iohide_loader *ld, char *err, size_t errsz)
         union bpf_attr la;
         int link_fd;
 
+        if (ld->skip_printf_probe && !strcmp(p->func_name, "seq_printf")) {
+            log_msg(LOG_INFO,
+                    "fallback probe seq_printf skipped (BTF primary mode)");
+            continue;
+        }
         memset(&attr, 0, sizeof(attr));
         attr.type = (uint32_t)kprobe_type;
         attr.size = sizeof(attr);
@@ -1092,6 +1097,7 @@ int loader_attach(struct iohide_loader *ld, char *err, size_t errsz)
                     p->sym_name[0] ? p->sym_name : p->sec_name, p->sec_name,
                     p->func_name, p->is_retprobe, p->perf_fd);
         }
+        ld->nattached++;
     }
     return 0;
 }

@@ -1,15 +1,17 @@
-# zygisk_iohide v3.2.0 — Module Guide (No-Mount, No-BTF)
+# zygisk_iohide v3.2.0 — Module Guide
 
 This module hides `/proc/self/io` counters for selected Android processes using
-an eBPF kprobe. It uses **no system mount/overlay** and **no BTF**: all files live under
-`/data/adb/modules/zygisk_iohide/`. It does not use Zygisk injection, seccomp,
-SIGSYS handlers, memfd, or userspace hooks.
+an eBPF kprobe. It uses **no system mount/overlay**: all files live under
+`/data/adb/modules/zygisk_iohide/`. BTF (`task_struct` offsets) is the primary
+path; when `/sys/kernel/btf/vmlinux` is unavailable, it falls back to a
+`seq_printf` capture probe. It does not use Zygisk injection, seccomp, SIGSYS
+handlers, memfd, or userspace hooks.
 
 ## Installation
 
 1. Install `zygisk_iohide-v3.2.0.zip` in Magisk, KernelSU, or APatch.
 2. Reboot the device.
-3. `service.sh` starts `$MODDIR/bin/iohide_daemon` in the background (no `system/` mount, no BTF required).
+3. `service.sh` starts `$MODDIR/bin/iohide_daemon` in the background (no `system/` mount; BTF is optional).
 
 Installed paths:
 
@@ -24,9 +26,11 @@ Installed paths:
 ## Requirements
 
 - arm64 Android with root (Magisk, KernelSU, or APatch)
-- Kernel support for BPF syscalls, kprobes, kprobe perf events, and an
-  out-of-line `seq_printf` symbol (no BTF/`/sys/kernel/btf/vmlinux` needed)
+- Kernel support for BPF syscalls, kprobes, kprobe perf events
 - `/sys/bus/event_source/devices/kprobe/type`
+- BTF at `/sys/kernel/btf/vmlinux` is **optional**: when present it is the
+  primary path; when absent the daemon uses an out-of-line `seq_printf`
+  symbol as fallback
 - SELinux permission to load BPF programs and open kprobe perf events
 
 Quick check:
@@ -69,7 +73,7 @@ su -c 'tail -n 50 /data/adb/modules/zygisk_iohide/iohide.log'
 
 - **Daemon not running**: check `iohide.log` for missing files, BPF load
   errors, or `perf_event_open` failures. A missing BTF file is non-fatal and
-  only logs a warning.
+  switches to the `seq_printf` fallback.
 - **SELinux denials**: check `dmesg | grep avc`; allow the daemon domain to
   use `bpf` and `perf_event`.
 - **Target not affected**: verify the process `comm` with

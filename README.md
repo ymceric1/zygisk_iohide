@@ -3,19 +3,22 @@
 eBPF kprobe module for Android that hides per-process `/proc/self/io` counters
 from selected apps.
 
-v3.2.0 is the no-mount, no-BTF release: it uses no `system/` overlay mount, no `/sys/kernel/btf/vmlinux`, and all files live under `/data/adb/modules/zygisk_iohide/`. It is a rewrite of the original `zygisk_iohide` (v3.0.0 was the first eBPF kprobe release; v3.1.0 removed the system mount). It removes the Zygisk
+v3.2.0 keeps the no-mount layout and adds a no-BTF fallback: BTF is the primary path, and `/sys/kernel/btf/vmlinux` is optional. All files live under `/data/adb/modules/zygisk_iohide/`. It is a rewrite of the original `zygisk_iohide` (v3.0.0 was the first eBPF kprobe release; v3.1.0 removed the system mount). It removes the Zygisk
 injection, seccomp-BPF/SIGSYS trapping, memfd spoofing, and userspace syscall
 hooks used by v2, eliminating the associated side channels.
 
 ## How it works
 
-- A root daemon loads a small eBPF object and attaches a `kprobe` to
-  `seq_printf`, plus `kprobe`/`kretprobe` to `seq_read`.
-- When the kernel prints the counters for `/proc/self/io`, the `seq_printf`
-  probe captures the seven counter values from the calling convention.
-- The `seq_read` kretprobe replaces the returned text with generated counters
-  while preserving the original read length.
-- No BTF is needed: the BPF program does not read `task_struct` offsets.
+- A root daemon loads a small eBPF object and attaches `kprobe`/`kretprobe`
+  to `seq_read`.
+- **Primary path (BTF available):** the `seq_read` kretprobe reads the real
+  task/thread I/O accounting through `task_struct` offsets resolved from BTF
+  (the same aggregation as `do_io_accounting(whole=1)`).
+- **Fallback path (BTF unavailable):** the daemon also attaches a
+  `kprobe/seq_printf`; it captures the seven counters from the kernel's print
+  call for `/proc/self/io` and the kretprobe uses those values instead.
+- The kretprobe replaces the returned text with generated counters while
+  preserving the original read length.
 - No seccomp filter, SIGSYS handler, `no_new_privs`, memfd, or shared library
   is added to the target process. File descriptors and paths remain native
   procfs objects, and `/proc/self/status` and signal state remain unmodified.
@@ -31,11 +34,12 @@ hooks used by v2, eliminating the associated side channels.
 - Kernel support for: `CONFIG_BPF_SYSCALL`, `CONFIG_KPROBES`,
   `CONFIG_KPROBE_EVENTS`, `CONFIG_PERF_EVENTS`
 - `/sys/bus/event_source/devices/kprobe/type`
-- Out-of-line kernel `seq_printf` symbol (checked with `grep -w seq_printf
-  /proc/kallsyms`) using the standard `/proc/self/io` format string
+- Only for the no-BTF fallback: an out-of-line kernel `seq_printf` symbol
+  (checked with `grep -w seq_printf /proc/kallsyms`) using the standard
+  `/proc/self/io` format string
 - BPF helpers `bpf_snprintf`, `bpf_probe_read_user`,
   `bpf_probe_write_user`, `bpf_probe_read_kernel`
-- **No BTF required**; `/sys/kernel/btf/vmlinux` may be absent
+- BTF (`/sys/kernel/btf/vmlinux`) is optional; without it the `seq_printf` fallback is used
 - SELinux policy allowing the daemon to load BPF programs, create/update BPF
   maps, and open kprobe perf events
 
@@ -43,7 +47,7 @@ hooks used by v2, eliminating the associated side channels.
 
 1. Download `zygisk_iohide-v3.2.0.zip` from the v3.2.0 release.
 2. Install it with Magisk, KernelSU, or APatch.
-3. Reboot. `service.sh` starts `/data/adb/modules/zygisk_iohide/bin/iohide_daemon`; no `system/` files are mounted and no BTF is needed.
+3. Reboot. `service.sh` starts `/data/adb/modules/zygisk_iohide/bin/iohide_daemon`; no `system/` files are mounted and BTF is optional.
 4. Edit `/data/adb/modules/zygisk_iohide/config.conf`, or use the module WebUI
    in KernelSU/APatch.
 
@@ -127,9 +131,11 @@ dist/      Module and source archives
   reads) are not rewritten.
 - Only `seq_read` is hooked. `readv`, `pread`, `splice`, and `io_uring` paths
   are not covered.
-- Interception depends on the kernel calling an out-of-line `seq_printf` with
-  the standard `/proc/self/io` format. An inlined or reformatted print path
-  would not be captured.
+- Primary BTF path depends on valid `/sys/kernel/btf/vmlinux` offsets. The
+  fallback depends on the kernel calling an out-of-line `seq_printf` with the
+  standard `/proc/self/io` format; an inlined or reformatted print path is not
+  captured. If BTF is present but offsets are invalid, no runtime switch to
+  the fallback is made.
 - The kprobes add a small measurable timing overhead.
 - A missing daemon or unsupported kernel configuration disables hiding.
 - Root-level or kernel-level inspection remains outside the threat model.

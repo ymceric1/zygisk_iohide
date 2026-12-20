@@ -136,7 +136,7 @@ STRACE_PID=$!
 ready=0
 i=0
 while [ "$i" -lt 80 ]; do
-    if [ -f "$PIDF" ] && grep -q "all 3 program(s) attached" "$LOG" 2>/dev/null; then
+    if [ -f "$PIDF" ] && grep -q "all 2 program(s) attached" "$LOG" 2>/dev/null; then
         ready=1
         break
     fi
@@ -293,8 +293,8 @@ for pat in BPF_MAP_CREATE BPF_MAP_FREEZE BPF_MAP_UPDATE_ELEM BPF_PROG_LOAD BPF_L
     fi
 done
 check_eq "strace BPF_PROG_LOAD count" "$(grep -c 'BPF_PROG_LOAD' "$TRACE")" "3"
-check_eq "strace perf_event_open count" "$(grep -c 'perf_event_open' "$TRACE")" "3"
-check_eq "strace BPF_LINK_CREATE count" "$(grep -c 'BPF_LINK_CREATE' "$TRACE")" "3"
+check_eq "strace perf_event_open count" "$(grep -c 'perf_event_open' "$TRACE")" "2"
+check_eq "strace BPF_LINK_CREATE count" "$(grep -c 'BPF_LINK_CREATE' "$TRACE")" "2"
 check_eq "strace BPF_MAP_CREATE count" "$(grep -c 'BPF_MAP_CREATE' "$TRACE")" "7"
 check_eq "strace BPF_MAP_FREEZE count" "$(grep -c 'BPF_MAP_FREEZE' "$TRACE")" "1"
 if grep -Eiq 'seccomp|memfd|ptrace' "$TRACE"; then

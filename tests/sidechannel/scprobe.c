@@ -516,6 +516,7 @@ static void fill_cfg(struct iohide_cfg *c)
     c->signal_off = 2032;
     c->signal_ioac_off = 608;
     c->thread_group_off = 1672;
+    c->use_btf = getenv("IOHIDE_FORCE_FALLBACK") ? 0U : 1U;
     c->field_off[0] = 0;
     c->field_off[1] = 8;
     c->field_off[2] = 16;

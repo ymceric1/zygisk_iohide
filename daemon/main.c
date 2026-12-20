@@ -355,6 +355,7 @@ int main(int argc, char **argv)
         return EXIT_CONFIG_ERROR;
     }
     g_verbose = meta.log ? 1 : 0;
+    cfg.use_btf = btf_ok ? 1U : 0U;
     format_cfg_summary(&cfg, summary, sizeof(summary));
     log_msg(LOG_INFO, "initial config loaded (%s): %s", opts.config_path, summary);
     log_msg(LOG_INFO,
@@ -379,13 +380,17 @@ int main(int argc, char **argv)
     log_msg(LOG_INFO, "cfg_map initialized: %s", summary);
 
     /* 5. Attach kprobes via perf_event_open kprobe PMU + BPF link/ioctl. */
+    ld.skip_printf_probe = btf_ok ? 1 : 0;
+    log_msg(LOG_INFO, "capture mode: %s",
+            btf_ok ? "BTF primary (task_struct offsets); seq_printf fallback probe disabled"
+                   : "seq_printf fallback (no BTF available)");
     if (loader_attach(&ld, err, sizeof(err)) < 0) {
         log_msg(LOG_ERR, "kprobe attach failed: %s", err);
         loader_close(&ld);
         log_close_file();
         return EXIT_BPF_ERROR;
     }
-    log_msg(LOG_INFO, "all %d program(s) attached", ld.nprogs);
+    log_msg(LOG_INFO, "all %d program(s) attached", ld.nattached);
 
     /* Install signal handlers before daemonizing. */
     memset(&sa, 0, sizeof(sa));
@@ -502,31 +507,34 @@ int main(int argc, char **argv)
                         config_sig_from_stat(&cst, &bad_sig);
                     else
                         bad_sig.valid = 0;
-                } else if (loader_update_cfg(&ld, &newcfg, rerr, sizeof(rerr)) < 0) {
-                    log_msg(LOG_ERR,
-                            "cfg_map update failed on reload: %s; keeping epoch=%u",
-                            rerr, cur_epoch);
-                    if (stat(opts.config_path, &cst) == 0)
-                        config_sig_from_stat(&cst, &bad_sig);
-                    else
-                        bad_sig.valid = 0;
                 } else {
-                    cfg = newcfg;
-                    meta = newmeta;
-                    cur_epoch = next_epoch;
-                    g_verbose = meta.log ? 1 : 0;
-                    /* Store the stat captured before parsing: if the file changed
-                     * again while we were parsing, the next poll will see a
-                     * different signature and reload once more. */
-                    good_sig = sig_before;
-                    bad_sig.valid = 0;
-                    format_cfg_summary(&cfg, summary, sizeof(summary));
-                    log_msg(LOG_INFO, "config reloaded: %s", summary);
-                    log_msg(LOG_INFO,
-                            "config reload legacy keys ignored: hide_status=%d hide_fdmeta=%d hide_sigquery=%d log=%d",
-                            meta.hide_status, meta.hide_fdmeta,
-                            meta.hide_sigquery, meta.log);
-                    log_cfg_offsets(&cfg);
+                    newcfg.use_btf = btf_ok ? 1U : 0U;
+                    if (loader_update_cfg(&ld, &newcfg, rerr, sizeof(rerr)) < 0) {
+                        log_msg(LOG_ERR,
+                                "cfg_map update failed on reload: %s; keeping epoch=%u",
+                                rerr, cur_epoch);
+                        if (stat(opts.config_path, &cst) == 0)
+                            config_sig_from_stat(&cst, &bad_sig);
+                        else
+                            bad_sig.valid = 0;
+                    } else {
+                        cfg = newcfg;
+                        meta = newmeta;
+                        cur_epoch = next_epoch;
+                        g_verbose = meta.log ? 1 : 0;
+                        /* Store the stat captured before parsing: if the file changed
+                         * again while we were parsing, the next poll will see a
+                         * different signature and reload once more. */
+                        good_sig = sig_before;
+                        bad_sig.valid = 0;
+                        format_cfg_summary(&cfg, summary, sizeof(summary));
+                        log_msg(LOG_INFO, "config reloaded: %s", summary);
+                        log_msg(LOG_INFO,
+                                "config reload legacy keys ignored: hide_status=%d hide_fdmeta=%d hide_sigquery=%d log=%d",
+                                meta.hide_status, meta.hide_fdmeta,
+                                meta.hide_sigquery, meta.log);
+                        log_cfg_offsets(&cfg);
+                    }
                 }
             }
         }

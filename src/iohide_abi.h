@@ -26,7 +26,7 @@ struct iohide_cfg {
     __u32 signal_off;        /* task_struct.signal byte offset */
     __u32 signal_ioac_off;   /* signal_struct.ioac byte offset */
     __u32 thread_group_off;  /* task_struct.thread_group byte offset */
-    __u32 pad1;
+    __u32 use_btf;          /* 1 = primary BTF task_struct path, 0 = seq_printf fallback */
     __u32 field_off[IOHIDE_NFIELDS]; /* offsets inside task_io_accounting */
     __u64 base_rchar;
     __u64 base_syscr;

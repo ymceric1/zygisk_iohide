@@ -3,4 +3,4 @@ name=I/O Hide (kprobe, no-mount)
 version=v3.2.0
 versionCode=32
 author=ymceric
-description=无挂载、无 BTF 版：基于 eBPF kprobe 的 /proc/self/io 隐藏；不需要 /sys/kernel/btf/vmlinux，不挂载 system，不使用 Zygisk/seccomp/SIGSYS/memfd；需 root（Magisk/KernelSU/APatch）与 kprobe PMU 支持。感谢原版 zygisk_iohide 作者 JeTeeZnTmax。License: GPL-3.0.
+description=无挂载 eBPF kprobe 版 /proc/self/io 隐藏：优先 BTF 主路径（task_struct 偏移）；无 /sys/kernel/btf/vmlinux 时自动回退 seq_printf 捕获。不挂载 system，不使用 Zygisk/seccomp/SIGSYS/memfd；需 root 与 kprobe PMU。感谢原版 zygisk_iohide 作者 JeTeeZnTmax。License: GPL-3.0.

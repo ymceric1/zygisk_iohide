@@ -167,7 +167,7 @@
 
 <div class="foot">
   I/O Hide · by <b>ymceric</b> · 感谢原版作者 <b>JeTeeZnTmax</b> · License <b>GPL-3.0</b><br>
-  v3.2.0 · eBPF kprobe · 无 Zygisk / seccomp / SIGSYS / memfd · 无 system 挂载 · 无需 BTF/vmlinux
+  v3.2.0 · eBPF kprobe · 无 Zygisk / seccomp / SIGSYS / memfd · 无 system 挂载 · BTF 优先（缺失时 seq_printf 回退）
 </div>
 
 <div class="toast" id="toast"></div>
@@ -333,7 +333,7 @@ function collect() {
 
 function buildConf(c) {
   return [
-    "# zygisk_iohide v3.2.0 无挂载/无 BTF 版配置（eBPF kprobe，WebUI 保存）",
+    "# zygisk_iohide v3.2.0 无挂载版配置（eBPF kprobe，BTF 优先/无 BTF 回退，WebUI 保存）",
     "# 目标匹配基于 comm 前 15 字节；旧版 hide_status/hide_fdmeta/hide_sigquery 为兼容键，新架构接受但忽略。",
     "enabled=" + c.enabled,
     "targets=" + c.targets,

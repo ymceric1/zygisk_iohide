@@ -100,6 +100,8 @@ struct iohide_loader {
     int rodata_fd;
     size_t rodata_size;
     int nprogs;
+    int nattached;
+    int skip_printf_probe; /* 1 = primary BTF mode, skip fallback seq_printf kprobe */
     struct loaded_prog progs[IOHIDE_MAX_PROGS];
 };
 
