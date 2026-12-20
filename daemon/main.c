@@ -13,10 +13,10 @@
 #include <time.h>
 #include <unistd.h>
 
-#define IOHIDE_DAEMON_VERSION "v3.0.0-ebpf"
+#define IOHIDE_DAEMON_VERSION "v3.1.0-ebpf"
 
 #define DEFAULT_CONFIG_PATH "/data/adb/modules/zygisk_iohide/config.conf"
-#define DEFAULT_BPF_PATH    "/system/etc/iohide/iohide.bpf.o"
+#define DEFAULT_BPF_PATH    "/data/adb/modules/zygisk_iohide/etc/iohide.bpf.o"
 #define DEFAULT_LOG_PATH    "/data/adb/modules/zygisk_iohide/iohide.log"
 #define DEFAULT_PID_PATH    "/data/adb/modules/zygisk_iohide/iohide.pid"
 #define DEFAULT_BTF_PATH    "/sys/kernel/btf/vmlinux"

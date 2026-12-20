@@ -1,12 +1,13 @@
 #!/system/bin/sh
-# zygisk_iohide v3.0.0 - start the eBPF kprobe daemon (POSIX sh)
+# zygisk_iohide v3.1.0 - start the mountless eBPF kprobe daemon (POSIX sh)
 # Magisk / KernelSU / APatch late_start service script
 
 MODDIR=${MODDIR:-${0%/*}}
-DAEMON=/system/bin/iohide_daemon
-BPF=/system/etc/iohide/iohide.bpf.o
+DAEMON="$MODDIR/bin/iohide_daemon"
+BPF="$MODDIR/etc/iohide.bpf.o"
 CFG="$MODDIR/config.conf"
 LOG="$MODDIR/iohide.log"
+PID="$MODDIR/iohide.pid"
 
 log() {
   printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG" 2>/dev/null
@@ -23,7 +24,7 @@ fi
 
 # 避免重复启动：先停掉旧实例
 if command -v pkill >/dev/null 2>&1; then
-  pkill -f /system/bin/iohide_daemon 2>/dev/null
+  pkill -f "$DAEMON" 2>/dev/null
 else
   for p in $(pidof iohide_daemon 2>/dev/null); do
     kill "$p" 2>/dev/null
@@ -47,7 +48,7 @@ fi
 
 log "service.sh: starting $DAEMON"
 
-"$DAEMON" -c "$CFG" -b "$BPF" -l "$LOG" -d >>"$LOG" 2>&1
+"$DAEMON" -c "$CFG" -b "$BPF" -l "$LOG" -p "$PID" -d >/dev/null 2>&1
 rc=$?
 
 if [ "$rc" -ne 0 ]; then

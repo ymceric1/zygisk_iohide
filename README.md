@@ -1,9 +1,9 @@
-# zygisk_iohide v3.0.0
+# zygisk_iohide v3.1.0
 
 eBPF kprobe module for Android that hides per-process `/proc/self/io` counters
 from selected apps.
 
-v3.0.0 is a rewrite of the original `zygisk_iohide`. It removes the Zygisk
+v3.1.0 is the no-mount release: it uses no `system/` overlay mount; all files live under `/data/adb/modules/zygisk_iohide/`. It is a rewrite of the original `zygisk_iohide` (v3.0.0 was the first eBPF kprobe release). It removes the Zygisk
 injection, seccomp-BPF/SIGSYS trapping, memfd spoofing, and userspace syscall
 hooks used by v2, eliminating the associated side channels.
 
@@ -36,16 +36,28 @@ hooks used by v2, eliminating the associated side channels.
 
 ## Install
 
-1. Download `zygisk_iohide-v3.0.0.zip` from the v3.0.0 release.
+1. Download `zygisk_iohide-v3.1.0.zip` from the v3.1.0 release.
 2. Install it with Magisk, KernelSU, or APatch.
-3. Reboot. `service.sh` starts `/system/bin/iohide_daemon`.
+3. Reboot. `service.sh` starts `/data/adb/modules/zygisk_iohide/bin/iohide_daemon`; no `system/` files are mounted.
 4. Edit `/data/adb/modules/zygisk_iohide/config.conf`, or use the module WebUI
    in KernelSU/APatch.
+
+No-mount module layout:
+
+```text
+/data/adb/modules/zygisk_iohide/
+├── bin/iohide_daemon
+├── etc/iohide.bpf.o
+├── config.conf
+├── service.sh
+├── webroot/index.html
+└── iohide.log          (runtime)
+```
 
 Verify the daemon is running:
 
 ```sh
-su -c 'pidof iohide_daemon'
+su -c 'pidof iohide_daemon || pgrep -f /data/adb/modules/zygisk_iohide/bin/iohide_daemon'
 su -c 'tail -n 30 /data/adb/modules/zygisk_iohide/iohide.log'
 ```
 
@@ -78,17 +90,18 @@ sh daemon/build.sh
 bash pack.sh
 ```
 
-Output: `dist/zygisk_iohide-v3.0.0.zip`.
+Output: `dist/zygisk_iohide-v3.1.0.zip`.
 
-`pack.sh` requires `build/iohide_daemon` and `build/iohide.bpf.o`, and excludes
-`module/README.md` from the module zip.
+`pack.sh` requires `build/iohide_daemon` and `build/iohide.bpf.o`, injects them as
+`bin/iohide_daemon` and `etc/iohide.bpf.o`, and excludes `module/README.md` from
+the module zip.
 
 ## Repository layout
 
 ```text
 src/       eBPF program and shared ABI header
 daemon/    Static aarch64 loader/daemon (no libbpf runtime dependency)
-module/    Module scripts, config, WebUI, and docs
+module/    Module scripts, config, WebUI, and docs (bin/ and etc/ injected by pack.sh)
 tests/     End-to-end and side-channel verification tools
 pack.sh    Builds the module zip
 dist/      Module and source archives

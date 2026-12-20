@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# zygisk_iohide v3.0.0 modular packager
+# zygisk_iohide v3.1.0 no-mount modular packager
 # 用法: bash pack.sh
 #
 # 输入:
-#   <v3>/build/iohide_daemon     -> 模块内 system/bin/iohide_daemon      (0755)
-#   <v3>/build/iohide.bpf.o      -> 模块内 system/etc/iohide/iohide.bpf.o (0644)
+#   <v3>/build/iohide_daemon     -> 模块内 bin/iohide_daemon              (0755)
+#   <v3>/build/iohide.bpf.o      -> 模块内 etc/iohide.bpf.o               (0644)
+#   无 system/ 目录：不产生任何 system 挂载
 #   <v3>/module/**               -> 模块静态文件（module.prop、service.sh、webroot 等；
 #                                    module/README.md 仅作仓库文档，不打入模块 zip）
 # 输出:
-#   <v3>/dist/zygisk_iohide-v3.0.0.zip
+#   <v3>/dist/zygisk_iohide-v3.1.0.zip
 #   <v3>/dist/stage/             （staging 目录，每次运行重建）
 #
 # 可用环境变量覆盖: IOHIDE_DAEMON / IOHIDE_BPF（默认指向 build/ 下产物）
@@ -20,7 +21,7 @@ BUILD_DIR="$ROOT/build"
 MODULE_SRC="$ROOT/module"
 DIST_DIR="$ROOT/dist"
 STAGE="$DIST_DIR/stage"
-ZIP="$DIST_DIR/zygisk_iohide-v3.0.0.zip"
+ZIP="$DIST_DIR/zygisk_iohide-v3.1.0.zip"
 DAEMON_SRC="${IOHIDE_DAEMON:-$BUILD_DIR/iohide_daemon}"
 BPF_SRC="${IOHIDE_BPF:-$BUILD_DIR/iohide.bpf.o}"
 
@@ -74,8 +75,8 @@ for rel in $REQUIRED_FILES; do
 done
 
 # 模块源目录不得放占位二进制，二进制品只由本脚本从 build/ 注入
-if [ -e "$MODULE_SRC/system/bin/iohide_daemon" ] || [ -e "$MODULE_SRC/system/etc/iohide/iohide.bpf.o" ]; then
-  fail "module/ 中不得包含 system/bin/iohide_daemon 或 system/etc/iohide/iohide.bpf.o（由 pack.sh 注入）"
+if [ -e "$MODULE_SRC/bin/iohide_daemon" ] || [ -e "$MODULE_SRC/etc/iohide.bpf.o" ]; then
+  fail "module/ 中不得包含 bin/iohide_daemon 或 etc/iohide.bpf.o（由 pack.sh 注入）"
 fi
 
 # ---------- 3. 组装 staging ----------
@@ -84,15 +85,15 @@ mkdir -p "$STAGE"
 cp -a "$MODULE_SRC/." "$STAGE/"
 rm -f "$STAGE/README.md"
 
-mkdir -p "$STAGE/system/bin" "$STAGE/system/etc/iohide"
-cp "$DAEMON_SRC" "$STAGE/system/bin/iohide_daemon"
-cp "$BPF_SRC" "$STAGE/system/etc/iohide/iohide.bpf.o"
+mkdir -p "$STAGE/bin" "$STAGE/etc"
+cp "$DAEMON_SRC" "$STAGE/bin/iohide_daemon"
+cp "$BPF_SRC" "$STAGE/etc/iohide.bpf.o"
 
 # 权限：脚本/daemon 0755，其余 0644
-chmod 0755 "$STAGE/system/bin/iohide_daemon" \
+chmod 0755 "$STAGE/bin/iohide_daemon" \
            "$STAGE/customize.sh" \
            "$STAGE/service.sh"
-chmod 0644 "$STAGE/system/etc/iohide/iohide.bpf.o" \
+chmod 0644 "$STAGE/etc/iohide.bpf.o" \
            "$STAGE/module.prop" \
            "$STAGE/config.conf" \
            "$STAGE/LICENSE" \
@@ -150,8 +151,8 @@ required = {
     "config.conf": 0o644,
     "LICENSE": 0o644,
     "webroot/index.html": 0o644,
-    "system/bin/iohide_daemon": 0o755,
-    "system/etc/iohide/iohide.bpf.o": 0o644,
+    "bin/iohide_daemon": 0o755,
+    "etc/iohide.bpf.o": 0o644,
 }
 with zipfile.ZipFile(out) as z:
     bad = z.testzip()

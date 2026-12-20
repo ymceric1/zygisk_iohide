@@ -1,21 +1,22 @@
-# zygisk_iohide v3.0.0 — Module Guide
+# zygisk_iohide v3.1.0 — Module Guide (No-Mount)
 
 This module hides `/proc/self/io` counters for selected Android processes using
-an eBPF kprobe. It does not use Zygisk injection, seccomp, SIGSYS handlers,
-memfd, or userspace hooks.
+an eBPF kprobe. It uses **no system mount/overlay**: all files live under
+`/data/adb/modules/zygisk_iohide/`. It does not use Zygisk injection, seccomp,
+SIGSYS handlers, memfd, or userspace hooks.
 
 ## Installation
 
-1. Install `zygisk_iohide-v3.0.0.zip` in Magisk, KernelSU, or APatch.
+1. Install `zygisk_iohide-v3.1.0.zip` in Magisk, KernelSU, or APatch.
 2. Reboot the device.
-3. `service.sh` starts `/system/bin/iohide_daemon` in the background.
+3. `service.sh` starts `$MODDIR/bin/iohide_daemon` in the background (no `system/` mount).
 
 Installed paths:
 
 | Path | Purpose |
 | --- | --- |
-| `/system/bin/iohide_daemon` | Static aarch64 daemon |
-| `/system/etc/iohide/iohide.bpf.o` | eBPF object |
+| `/data/adb/modules/zygisk_iohide/bin/iohide_daemon` | Static aarch64 daemon |
+| `/data/adb/modules/zygisk_iohide/etc/iohide.bpf.o` | eBPF object |
 | `/data/adb/modules/zygisk_iohide/config.conf` | Runtime configuration |
 | `/data/adb/modules/zygisk_iohide/iohide.log` | Daemon log |
 | `/data/adb/modules/zygisk_iohide/webroot/index.html` | KernelSU/APatch WebUI |
@@ -58,7 +59,7 @@ KernelSU and APatch can open `webroot/index.html` as a module WebUI. It edits
 Manual checks:
 
 ```sh
-su -c 'pidof iohide_daemon || pgrep -f /system/bin/iohide_daemon'
+su -c 'pidof iohide_daemon || pgrep -f /data/adb/modules/zygisk_iohide/bin/iohide_daemon'
 su -c 'tail -n 50 /data/adb/modules/zygisk_iohide/iohide.log'
 ```
 
@@ -82,7 +83,7 @@ Disable or remove the module in Magisk/KernelSU/APatch and reboot. To stop it
 manually first:
 
 ```sh
-su -c 'pkill -f /system/bin/iohide_daemon'
+su -c 'pkill -f /data/adb/modules/zygisk_iohide/bin/iohide_daemon'
 ```
 
 ## License

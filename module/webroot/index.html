@@ -71,8 +71,8 @@
 </style>
 </head>
 <body>
-<h1>I/O Hide (kprobe)</h1>
-<div class="sub"><span id="ver">v3.0.0</span> · 配置：<span id="cfgPath">/data/adb/modules/zygisk_iohide/config.conf</span></div>
+<h1>I/O Hide (kprobe, no-mount)</h1>
+<div class="sub"><span id="ver">v3.1.0</span> · 配置：<span id="cfgPath">/data/adb/modules/zygisk_iohide/config.conf</span></div>
 
 <div class="warn" id="ksuWarn" hidden></div>
 
@@ -167,7 +167,7 @@
 
 <div class="foot">
   I/O Hide · by <b>ymceric</b> · 感谢原版作者 <b>JeTeeZnTmax</b> · License <b>GPL-3.0</b><br>
-  v3.0.0 · eBPF kprobe · 无 Zygisk / seccomp / SIGSYS / memfd
+  v3.1.0 · eBPF kprobe · 无 Zygisk / seccomp / SIGSYS / memfd · 无 system 挂载
 </div>
 
 <div class="toast" id="toast"></div>
@@ -333,7 +333,7 @@ function collect() {
 
 function buildConf(c) {
   return [
-    "# zygisk_iohide v3.0.0 配置（eBPF kprobe 版，WebUI 保存）",
+    "# zygisk_iohide v3.1.0 无挂载版配置（eBPF kprobe，WebUI 保存）",
     "# 目标匹配基于 comm 前 15 字节；旧版 hide_status/hide_fdmeta/hide_sigquery 为兼容键，新架构接受但忽略。",
     "enabled=" + c.enabled,
     "targets=" + c.targets,
@@ -415,7 +415,7 @@ async function refreshStatus() {
   }
   const r = await kexec(
     "if command -v pidof >/dev/null 2>&1; then pidof iohide_daemon 2>/dev/null; " +
-    "elif command -v pgrep >/dev/null 2>&1; then pgrep -f /system/bin/iohide_daemon 2>/dev/null; " +
+    "elif command -v pgrep >/dev/null 2>&1; then pgrep -f /data/adb/modules/zygisk_iohide/bin/iohide_daemon 2>/dev/null; " +
     "else exit 127; fi");
   const out = (r.stdout || "").trim().replace(/\s+/g, " ");
   if (out) {
@@ -450,12 +450,12 @@ async function showLog() {
 async function loadVersion() {
   const el = document.getElementById("ver");
   if (!ksuAvailable()) {
-    el.textContent = "v3.0.0";
+    el.textContent = "v3.1.0";
     return;
   }
   const r = await kexec("grep -E '^(version|versionCode)=' " + PROP + " 2>/dev/null");
-  let ver = "v3.0.0";
-  let code = "30";
+  let ver = "v3.1.0";
+  let code = "31";
   (r.stdout || "").split("\n").forEach(function (line) {
     line = line.trim();
     if (line.indexOf("version=") === 0) ver = line.slice(8).trim() || ver;
