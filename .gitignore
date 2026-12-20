@@ -1,0 +1,7 @@
+*.out
+*.pid
+daemon/dtest_target
+tests/sidechannel/scprobe
+tests/sidechannel/scchild
+daemon/test_run/
+dist/stage/

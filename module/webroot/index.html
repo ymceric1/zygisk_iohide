@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I/O Hide (kprobe)</title>
+<style>
+  :root{
+    --bg:#f2f4f8; --card:#ffffff; --fg:#1b1f27; --dim:#6b7480;
+    --line:#e3e7ef; --acc:#3b6ff0; --track:#d7dce6; --code:#f6f7fa;
+    --codefg:#3a4354; --ok:#1f9d55; --okbg:#e6f5ec; --bad:#c93a3a;
+    --badbg:#fbeaea; --unk:#8a6100; --unkbg:#fff4da; --warnbg:#fff4da;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.5 -apple-system,Segoe UI,Roboto,"Noto Sans SC",sans-serif;
+       padding:14px 14px 40px}
+  h1{font-size:19px;margin:4px 0 2px}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:12px}
+  .warn{background:var(--warnbg);border:1px solid #edd9a3;color:#6b4e00;
+        border-radius:12px;padding:10px 12px;font-size:12px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:12px 14px;margin-bottom:12px;
+        box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card h2{font-size:13px;margin:0 0 8px;color:var(--dim);font-weight:600;
+           letter-spacing:.02em}
+  .row{display:flex;align-items:center;justify-content:space-between;
+       gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .t{flex:1}
+  .row .d{color:var(--dim);font-size:11px}
+  input[type=number],input[type=text],select,textarea{
+    background:#fff;color:var(--fg);border:1px solid var(--line);
+    border-radius:8px;padding:6px 8px;font:inherit;min-width:96px}
+  textarea{width:100%;min-height:64px;resize:vertical}
+  input[type=number]{width:110px;text-align:right}
+  .sw{position:relative;width:44px;height:24px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw span{position:absolute;inset:0;background:var(--track);border-radius:99px;
+           transition:.15s}
+  .sw span:before{content:"";position:absolute;width:18px;height:18px;
+                  left:3px;top:3px;background:#fff;border-radius:50%;
+                  box-shadow:0 1px 2px rgba(16,24,40,.25);transition:.15s}
+  .sw input:checked + span{background:var(--acc)}
+  .sw input:checked + span:before{transform:translateX(20px)}
+  .badge{display:inline-block;flex:none;border-radius:99px;padding:3px 10px;
+         font-size:11px;white-space:nowrap}
+  .badge.ok{background:var(--okbg);color:var(--ok)}
+  .badge.bad{background:var(--badbg);color:var(--bad)}
+  .badge.unknown{background:var(--unkbg);color:var(--unk)}
+  .fixed{display:inline-block;flex:none;border-radius:99px;padding:3px 10px;
+         font-size:11px;background:#eef1f6;color:var(--dim);white-space:nowrap}
+  .btns{display:flex;gap:10px;margin-top:4px}
+  button{flex:1;border:none;border-radius:10px;padding:10px 12px;font:inherit;
+         background:#e8ecf3;color:var(--fg)}
+  button.primary{background:var(--acc);color:#fff;font-weight:600}
+  button:active{opacity:.8}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;
+      padding:10px;font-size:11px;line-height:1.45;color:var(--codefg);
+      max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all;
+      margin:8px 0 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+         background:#2b3442;color:#fff;padding:8px 14px;border-radius:99px;
+         font-size:13px;opacity:0;transition:.2s;pointer-events:none;
+         max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  .hint{color:var(--dim);font-size:11px;margin-top:6px;line-height:1.6}
+  .foot{color:var(--dim);font-size:11px;text-align:center;margin-top:18px;
+        line-height:1.7}
+  .foot b{color:var(--fg);font-weight:600}
+</style>
+</head>
+<body>
+<h1>I/O Hide (kprobe)</h1>
+<div class="sub"><span id="ver">v3.0.0</span> · 配置：<span id="cfgPath">/data/adb/modules/zygisk_iohide/config.conf</span></div>
+
+<div class="warn" id="ksuWarn" hidden></div>
+
+<div class="card">
+  <h2>守护进程</h2>
+  <div class="row">
+    <div class="t">iohide_daemon<div class="d">eBPF kprobe · 后台运行 · 状态来自 pidof/pgrep</div></div>
+    <span class="badge unknown" id="daemonStatus">检测中…</span>
+  </div>
+  <div class="row">
+    <div class="t">配置热重载<div class="d">保存 config.conf 后 daemon 自动重新载入（≤1s），无需重启目标 App</div></div>
+    <span class="fixed">自动</span>
+  </div>
+  <div class="btns" style="margin-top:8px">
+    <button id="statusbtn">刷新状态</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>开关</h2>
+  <div class="row">
+    <div class="t">启用模块<div class="d">关闭后 daemon 不再改写任何进程的 /proc/self/io</div></div>
+    <label class="sw"><input id="enabled" type="checkbox"><span></span></label>
+  </div>
+  <div class="row">
+    <div class="t">/proc/self/status 字段<div class="d">Seccomp / Seccomp_filters / NoNewPrivs / SigCgt 均为真实内容，无需伪造</div></div>
+    <span class="fixed">天然隐藏 · 只读</span>
+  </div>
+  <div class="row">
+    <div class="t">fd 元数据与路径<div class="d">fd 与 /proc/self/fd/* 路径均为真实 procfs 对象，无需伪造</div></div>
+    <span class="fixed">天然隐藏 · 只读</span>
+  </div>
+  <div class="row">
+    <div class="t">信号处理器（SIGSYS）<div class="d">无 SIGSYS 注入，rt_sigaction 查询结果为真实值，无需伪造</div></div>
+    <span class="fixed">天然隐藏 · 只读</span>
+  </div>
+  <div class="row">
+    <div class="t">daemon 日志<div class="d">写入 iohide.log（WebUI 可查看最近 80 行）</div></div>
+    <label class="sw"><input id="log" type="checkbox"><span></span></label>
+  </div>
+  <div class="hint">新架构天然隐藏，无需开启（无 seccomp/SIGSYS/memfd 注入）。旧版 hide_status / hide_fdmeta / hide_sigquery 为兼容键，解析器会接受但忽略。</div>
+</div>
+
+<div class="card">
+  <h2>目标进程</h2>
+  <textarea id="targets" placeholder="包名或进程名，逗号分隔，例如 com.chunqiunativecheck"></textarea>
+  <div class="hint">最多 8 个目标，单个名称最长 64 字符。匹配依据内核 comm（最多 15 字节）：超过 15 字节的名称只比较前 15 字节，且无法区分主进程与“名:后缀”隔离进程。</div>
+  <div class="row">
+    <div class="t">命中 pkg:任意后缀<div class="d">隔离 / 子进程（comm 形如 包名:后缀）</div></div>
+    <label class="sw"><input id="match_isolated" type="checkbox"><span></span></label>
+  </div>
+  <div class="row">
+    <div class="t">命中精确名称<div class="d">主进程（原版默认 0）</div></div>
+    <label class="sw"><input id="match_exact" type="checkbox"><span></span></label>
+  </div>
+  <div class="row">
+    <div class="t">兼容匹配（child）<div class="d">精确名与 :后缀 都启用；>15 字节长名按前 15 字节前缀匹配</div></div>
+    <label class="sw"><input id="match_child" type="checkbox"><span></span></label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>数值</h2>
+  <div class="row">
+    <div class="t">模式<div class="d">dynamic = 真实增量 + 基础值；fixed = 固定值</div></div>
+    <select id="io_mode">
+      <option value="dynamic">dynamic（动态差分）</option>
+      <option value="fixed">fixed（固定值）</option>
+    </select>
+  </div>
+  <div class="row">
+    <div class="t">base rchar<div class="d">首读的 rchar 基础值</div></div>
+    <input id="base_rchar" type="number" min="0" max="9007199254740991" step="1">
+  </div>
+  <div class="row">
+    <div class="t">base syscr<div class="d">首读的 syscr 基础值</div></div>
+    <input id="base_syscr" type="number" min="0" max="4294967295" step="1">
+  </div>
+</div>
+
+<div class="btns">
+  <button class="primary" id="save">保存</button>
+  <button id="reload">重新载入</button>
+</div>
+<div class="hint">保存写入 base64 覆盖 config.conf；daemon 检测变更后在 ≤1s 内自动热重载（epoch 刷新缓存）。若 daemon 未运行，请重启设备或手动执行 service.sh。</div>
+
+<div class="card" style="margin-top:12px">
+  <h2>日志（iohide.log · 最近 80 行）</h2>
+  <button id="logbtn">刷新日志</button>
+  <pre id="logbox">点「刷新日志」读取 /data/adb/modules/zygisk_iohide/iohide.log</pre>
+</div>
+
+<div class="foot">
+  I/O Hide · by <b>ymceric</b> · 感谢原版作者 <b>JeTeeZnTmax</b> · License <b>GPL-3.0</b><br>
+  v3.0.0 · eBPF kprobe · 无 Zygisk / seccomp / SIGSYS / memfd
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+const CFG = "/data/adb/modules/zygisk_iohide/config.conf";
+const PROP = "/data/adb/modules/zygisk_iohide/module.prop";
+const LOGFILE = "/data/adb/modules/zygisk_iohide/iohide.log";
+const MAX_TARGETS = 8;
+const MAX_NAME_LEN = 64;
+
+let seq = 0;
+let compat = { hide_status: 1, hide_fdmeta: 1, hide_sigquery: 1 };
+
+function ksuAvailable() {
+  return typeof window.ksu !== "undefined" && window.ksu &&
+         typeof window.ksu.exec === "function";
+}
+
+function kexec(cmd, timeout) {
+  if (timeout === undefined) timeout = 15000;
+  return new Promise(function (resolve) {
+    if (!ksuAvailable()) {
+      resolve({ errno: 127, stdout: "", stderr: "window.ksu 不可用" });
+      return;
+    }
+    const name = "__qi_cb_" + (++seq) + "_" + Date.now();
+    let done = false;
+    const finish = function (r) {
+      if (done) return;
+      done = true;
+      delete window[name];
+      resolve(r);
+    };
+    const timer = setTimeout(function () {
+      finish({ errno: -1, stdout: "", stderr: "timeout" });
+    }, timeout);
+    window[name] = function (errno, stdout, stderr) {
+      clearTimeout(timer);
+      finish({ errno: errno, stdout: stdout || "", stderr: stderr || "" });
+    };
+    try {
+      window.ksu.exec(cmd, JSON.stringify({}), name);
+    } catch (e) {
+      clearTimeout(timer);
+      finish({ errno: -1, stdout: "", stderr: String(e) });
+    }
+  });
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  setTimeout(function () { el.classList.remove("on"); }, 1800);
+  try {
+    if (window.ksu && typeof window.ksu.toast === "function") window.ksu.toast(msg);
+  } catch (e) {}
+}
+
+function showKsuWarn() {
+  const el = document.getElementById("ksuWarn");
+  if (ksuAvailable()) {
+    el.hidden = true;
+    el.textContent = "";
+  } else {
+    el.hidden = false;
+    el.textContent = "未检测到 window.ksu 执行桥：当前页面无法读写配置或日志。" +
+      "请在 KernelSU / APatch 管理器内打开本 WebUI（Magisk 用户请直接编辑 " + CFG + "，保存后 daemon 自动热重载）。";
+  }
+}
+
+const DEF = {
+  enabled: 1,
+  targets: "com.chunqiunativecheck",
+  match_isolated: 1,
+  match_exact: 0,
+  match_child: 1,
+  io_mode: "dynamic",
+  base_rchar: 4096,
+  base_syscr: 8,
+  hide_status: 1,
+  hide_fdmeta: 1,
+  hide_sigquery: 1,
+  log: 1
+};
+
+function parseConf(text) {
+  const c = Object.assign({}, DEF);
+  String(text || "").split("\n").forEach(function (line) {
+    line = line.replace(/\r$/, "");
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.charAt(0) === "#") return;
+    const i = line.indexOf("=");
+    if (i < 0) return;
+    const k = line.slice(0, i).trim();
+    const v = line.slice(i + 1).trim();
+    if (!Object.prototype.hasOwnProperty.call(DEF, k)) return;
+    if (typeof DEF[k] === "number") c[k] = parseInt(v, 10) || 0;
+    else c[k] = v;
+  });
+  return c;
+}
+
+function fill(c) {
+  document.getElementById("enabled").checked = !!c.enabled;
+  document.getElementById("log").checked = !!c.log;
+  document.getElementById("match_isolated").checked = !!c.match_isolated;
+  document.getElementById("match_exact").checked = !!c.match_exact;
+  document.getElementById("match_child").checked = !!c.match_child;
+  document.getElementById("targets").value = c.targets;
+  document.getElementById("io_mode").value = c.io_mode === "fixed" ? "fixed" : "dynamic";
+  document.getElementById("base_rchar").value = c.base_rchar;
+  document.getElementById("base_syscr").value = c.base_syscr;
+  compat.hide_status = c.hide_status ? 1 : 0;
+  compat.hide_fdmeta = c.hide_fdmeta ? 1 : 0;
+  compat.hide_sigquery = c.hide_sigquery ? 1 : 0;
+}
+
+function readNumber(id) {
+  let n = parseInt(document.getElementById(id).value, 10);
+  if (!isFinite(n) || n < 0) n = 0;
+  if (n > 9007199254740991) n = 9007199254740991;
+  return n;
+}
+
+function collect() {
+  const b = function (id) { return document.getElementById(id).checked ? 1 : 0; };
+  const warns = [];
+  const raw = document.getElementById("targets").value;
+  let tokens = raw.split(/[\s,]+/)
+    .map(function (t) { return t.replace(/[\x00-\x1f\x7f]/g, "").trim(); })
+    .filter(Boolean);
+  if (tokens.length > MAX_TARGETS) {
+    tokens = tokens.slice(0, MAX_TARGETS);
+    warns.push("目标最多 " + MAX_TARGETS + " 个，已保留前 " + MAX_TARGETS + " 个");
+  }
+  tokens = tokens.map(function (t) {
+    if (t.length > MAX_NAME_LEN) {
+      warns.push("目标名称超过 " + MAX_NAME_LEN + " 字符，已截断");
+      return t.slice(0, MAX_NAME_LEN);
+    }
+    return t;
+  });
+  const c = {
+    enabled: b("enabled"),
+    targets: tokens.join(","),
+    match_isolated: b("match_isolated"),
+    match_exact: b("match_exact"),
+    match_child: b("match_child"),
+    io_mode: document.getElementById("io_mode").value === "fixed" ? "fixed" : "dynamic",
+    base_rchar: readNumber("base_rchar"),
+    base_syscr: readNumber("base_syscr"),
+    hide_status: compat.hide_status ? 1 : 0,
+    hide_fdmeta: compat.hide_fdmeta ? 1 : 0,
+    hide_sigquery: compat.hide_sigquery ? 1 : 0,
+    log: b("log")
+  };
+  return { c: c, warns: warns };
+}
+
+function buildConf(c) {
+  return [
+    "# zygisk_iohide v3.0.0 配置（eBPF kprobe 版，WebUI 保存）",
+    "# 目标匹配基于 comm 前 15 字节；旧版 hide_status/hide_fdmeta/hide_sigquery 为兼容键，新架构接受但忽略。",
+    "enabled=" + c.enabled,
+    "targets=" + c.targets,
+    "match_isolated=" + c.match_isolated,
+    "match_exact=" + c.match_exact,
+    "match_child=" + c.match_child,
+    "io_mode=" + c.io_mode,
+    "base_rchar=" + c.base_rchar,
+    "base_syscr=" + c.base_syscr,
+    "hide_status=" + c.hide_status,
+    "hide_fdmeta=" + c.hide_fdmeta,
+    "hide_sigquery=" + c.hide_sigquery,
+    "log=" + c.log,
+    ""
+  ].join("\n");
+}
+
+async function reload() {
+  showKsuWarn();
+  if (!ksuAvailable()) {
+    document.getElementById("targets").value = DEF.targets;
+    return;
+  }
+  const r = await kexec("cat " + CFG + " 2>/dev/null");
+  if (r.errno === 0) {
+    fill(parseConf(r.stdout || ""));
+  } else {
+    toast("读取 config.conf 失败（" + (r.stderr || ("errno " + r.errno)) + "）");
+  }
+}
+
+async function save() {
+  showKsuWarn();
+  if (!ksuAvailable()) {
+    toast("window.ksu 不可用，无法保存配置");
+    return;
+  }
+  const res = collect();
+  const c = res.c;
+  const text = buildConf(c);
+  let b64;
+  try {
+    b64 = btoa(unescape(encodeURIComponent(text)));
+  } catch (e) {
+    toast("配置编码失败：" + String(e));
+    return;
+  }
+  if (b64.indexOf("'") >= 0) {
+    toast("配置编码异常，已中止保存");
+    return;
+  }
+  const r = await kexec(
+    "echo '" + b64 + "' | base64 -d > " + CFG + " && chmod 644 " + CFG);
+  if (r.errno !== 0) {
+    toast("保存失败：" + (r.stderr || ("errno " + r.errno)));
+    return;
+  }
+  if (res.warns.length > 0) {
+    toast("已保存（" + res.warns[0] + "）；daemon ≤1s 内自动热重载");
+  } else {
+    toast("已保存；daemon ≤1s 内自动热重载");
+  }
+  compat.hide_status = c.hide_status;
+  compat.hide_fdmeta = c.hide_fdmeta;
+  compat.hide_sigquery = c.hide_sigquery;
+}
+
+function setStatus(text, kind) {
+  const el = document.getElementById("daemonStatus");
+  el.textContent = text;
+  el.className = "badge " + kind;
+}
+
+async function refreshStatus() {
+  showKsuWarn();
+  if (!ksuAvailable()) {
+    setStatus("未知（KSU 不可用）", "unknown");
+    return;
+  }
+  const r = await kexec(
+    "if command -v pidof >/dev/null 2>&1; then pidof iohide_daemon 2>/dev/null; " +
+    "elif command -v pgrep >/dev/null 2>&1; then pgrep -f /system/bin/iohide_daemon 2>/dev/null; " +
+    "else exit 127; fi");
+  const out = (r.stdout || "").trim().replace(/\s+/g, " ");
+  if (out) {
+    setStatus("运行中 · PID " + out, "ok");
+    return;
+  }
+  if (r.errno === 127) {
+    setStatus("无法检测（pidof/pgrep 不可用）", "unknown");
+  } else if (r.errno === 0) {
+    setStatus("状态异常（无 PID 输出）", "unknown");
+  } else {
+    setStatus("未运行", "bad");
+  }
+}
+
+async function showLog() {
+  const box = document.getElementById("logbox");
+  if (!ksuAvailable()) {
+    box.textContent = "window.ksu 不可用，无法读取日志：" + LOGFILE;
+    return;
+  }
+  box.textContent = "读取中…";
+  const r = await kexec("tail -n 80 " + LOGFILE + " 2>/dev/null");
+  if (r.errno === 127) {
+    box.textContent = "无法读取日志：tail 不可用";
+    return;
+  }
+  const out = (r.stdout || "").replace(/\s+$/, "");
+  box.textContent = out || ("（暂无日志：" + LOGFILE + " 为空或不存在；确认 daemon 已启动）");
+}
+
+async function loadVersion() {
+  const el = document.getElementById("ver");
+  if (!ksuAvailable()) {
+    el.textContent = "v3.0.0";
+    return;
+  }
+  const r = await kexec("grep -E '^(version|versionCode)=' " + PROP + " 2>/dev/null");
+  let ver = "v3.0.0";
+  let code = "30";
+  (r.stdout || "").split("\n").forEach(function (line) {
+    line = line.trim();
+    if (line.indexOf("version=") === 0) ver = line.slice(8).trim() || ver;
+    else if (line.indexOf("versionCode=") === 0) code = line.slice(12).trim() || code;
+  });
+  el.textContent = "版本 " + ver + "（versionCode " + code + "）";
+}
+
+document.getElementById("save").onclick = save;
+document.getElementById("reload").onclick = reload;
+document.getElementById("logbtn").onclick = showLog;
+document.getElementById("statusbtn").onclick = refreshStatus;
+
+showKsuWarn();
+loadVersion();
+reload();
+refreshStatus();
+showLog();
+</script>
+</body>
+</html>

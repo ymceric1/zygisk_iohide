@@ -1,0 +1,40 @@
+[INIT] INFO scprobe pid=15389 comm="scprobe" exe=/root/work/iohide/v3/tests/sidechannel/scprobe sizeof(iohide_cfg)=800
+[LOAD] INFO --no-load: not loading BPF; expecting external daemon already attached for comm="scprobe"
+[A] PASS first read len=94 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 (no trailing data issue; lines=7 final_nl=1)
+[A] PASS after known I/O read=32768 + write=12345 (len1=94, len2=99): rchar=36958 wchar=12345 syscr=10 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[B] PASS fstatfs(fd) f_type=0x9fa0 == PROC_SUPER_MAGIC(0x9fa0)
+[B] PASS fstat(fd) dev=1048821 ino=11402059 mode=0100400 == stat('/proc/self/io') dev=1048821 ino=11402059
+[B] PASS statx(fd,"",AT_EMPTY_PATH) dev=(0,501)->1048821 ino=11402059 == stat('/proc/self/io')
+[B] PASS mmap(fd,4096,PROT_READ,MAP_PRIVATE,0) failed as expected errno=19 (No such device)
+[B] PASS fcntl(fd,F_GET_SEALS) failed as expected errno=22 (Invalid argument)
+[B] PASS lseek(fd,0,SEEK_END)=-1 errno=22 (Invalid argument) matches /proc/self/status lseek=-1 errno=22
+[B] PASS fdinfo(3) bytes=51 mnt_id=29074, no memfd/ashmem
+[B] PASS readlinkat(/proc/self/fd/3) -> /proc/15389/io
+[C] PASS dup fd1=3 fd2=4: both procfs f_type=0x9fa0 dev=1048821 ino=11402059 link=/proc/15389/io
+[C] PASS fd reuse: closed 3/4, temp opened as fd=3, f_type=0xef53 (==statfs), ino=444175, link=/root/work/iohide/v3/tests/sidechannel/fd_reuse.tmp
+[D] PASS direct /proc/self/io: len=99 f_type=0x9fa0 ino=11402059 rchar=37108 wchar=12345 syscr=12 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc/./self/io: len=99 f_type=0x9fa0 ino=11402059 rchar=37207 wchar=12345 syscr=13 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc//self/io: len=99 f_type=0x9fa0 ino=11402059 rchar=37306 wchar=12345 syscr=14 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS /proc/<pid>/io: len=99 f_type=0x9fa0 ino=11402059 rchar=37405 wchar=12345 syscr=15 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[D] PASS relative 'io' after chdir('/proc/self'): len=99 f_type=0x9fa0 ino=11402059 rchar=37504 wchar=12345 syscr=16 syscw=1 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[K] PASS alive thread: thread read=20000 write=7777 (syscr+1 syscw+1), main read /proc/self/io len=99: rchar=57603 wchar=20122 syscr=18 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[K] PASS post-join (thread ioac folded into signal->ioac): len=99 rchar=57702 wchar=20122 syscr=19 syscw=2 read_bytes=0 write_bytes=0 cancelled_write_bytes=0
+[E] PASS status baseline (no-load snapshot): Seccomp=2 Seccomp_filters=1 NoNewPrivs=0 SigCgt=0x0000000100000000 (boot filters=1, attach filters=1)
+[E] PASS prctl(PR_GET_SECCOMP)=2 matches status Seccomp=2
+[E] PASS prctl(PR_GET_NO_NEW_PRIVS)=0 matches status NoNewPrivs=0
+[E] PASS SIGSYS SA_SIGINFO handler count=0 across open/fstatfs/read/readlinkat of /proc/self/io+status
+[E] PASS handler restored: SigCgt=0x0000000100000000 Seccomp=2 Seccomp_filters=1 NoNewPrivs=0 unchanged
+[F] PASS child exec /bin/true: exited code=0
+[F] PASS child exec /proc/self/exe --child: exited code=0
+[F] PASS child exec scchild (comm=scchild, non-target): exited code=0 len=95 rchar=102275 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 (real values)
+[F4] PASS extra fork-without-exec zero-I/O first read len=90 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 (fake fits)
+[F4b] PASS extra fork-without-exec pre-read=200000 then first io read len=95 rchar=4096 wchar=0 syscr=8 syscw=0 read_bytes=0 write_bytes=0 cancelled_write_bytes=0 fake base (comm match works)
+[G] PASS maps lines=40: no iohide/zygisk/libqi mappings (self-exe workspace path matches excluded=3; memfd=0 ashmem=0)
+[H] INFO target /proc/self/io N=2000 ok=2000 avg=18702 ns median=15209 ns p95=25052 ns min=8750 ns max=965677 ns
+[H] INFO target /proc/self/status N=2000 ok=2000 avg=24143 ns median=18021 ns p95=37552 ns min=14167 ns max=1471146 ns
+[H] INFO non-target (scchild) scchild baseline /proc/self/io: N=2000 ok=2000 avg=17169 median=12500 p95=16510 min=7187 max=860573
+[H] INFO non-target (scchild) scchild baseline /proc/self/status: N=2000 ok=2000 avg=22901 median=17291 p95=39480 min=13958 max=963125
+[I] SKIP --no-load: cfg_map not owned by probe; fixed/dynamic switch skipped (run without --no-load)
+[J] PASS complete 7 lines: len=99 recon_len=98 pad_spaces=0 final_nl=1 last(cancelled_write_bytes)=0 nul=0
+
+SUMMARY: pass=31 fail=0 skip=1 info=6
